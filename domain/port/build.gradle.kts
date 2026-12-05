@@ -1,3 +1,7 @@
-plugins { alias(libs.plugins.dronegcs.jvm.library) }
+plugins {
+    alias(libs.plugins.dronegcs.jvm.library)
+}
 
-dependencies { api(project(":domain:model")) }
+dependencies {
+    api(project(":domain:model"))
+}

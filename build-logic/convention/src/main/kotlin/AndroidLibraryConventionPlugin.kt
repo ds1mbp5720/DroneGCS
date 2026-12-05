@@ -2,10 +2,13 @@
 import com.android.build.api.dsl.LibraryExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
 class AndroidLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project): Unit = with(target) {
         pluginManager.apply("com.android.library")          // AGP 9 는 Kotlin 내장 — kotlin-android 를 적용하지 않는다
+        pluginManager.apply("org.jetbrains.kotlin.android")
         extensions.configure(LibraryExtension::class.java) {
             namespace = modulePackage
             compileSdk = 36
@@ -18,6 +21,11 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
                 targetCompatibility = org.gradle.api.JavaVersion.VERSION_17
             }
             testOptions { unitTests.isReturnDefaultValues = true }
+        }
+        extensions.configure(KotlinAndroidProjectExtension::class.java) {
+            compilerOptions {
+                jvmTarget.set(JvmTarget.JVM_17)
+            }
         }
         dependencies.add("implementation", libs.findLibrary("kotlinx-coroutines-android").get())
         dependencies.add("testImplementation", libs.findLibrary("junit").get())

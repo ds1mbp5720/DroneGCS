@@ -1,1 +1,3 @@
-plugins { alias(libs.plugins.dronegcs.jvm.library) }
+plugins {
+    alias(libs.plugins.dronegcs.jvm.library)
+}
