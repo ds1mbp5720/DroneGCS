@@ -24,5 +24,6 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
         dependencies.add("testImplementation", libs.findLibrary("junit").get())
         dependencies.add("testImplementation", libs.findLibrary("kotlinx-coroutines-test").get())
         dependencies.add("testImplementation", libs.findLibrary("turbine").get())
+        dependencies.add("testImplementation", libs.findLibrary("okio").get())
     }
 }
