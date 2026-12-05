@@ -4,9 +4,10 @@ plugins {
 }
 
 dependencies {
-    listOf(":domain:model", ":domain:port", ":domain:port-ui",
+    listOf(":feature:flight", ":feature:diagnostics",
+        ":domain:model", ":domain:port", ":domain:port-ui",
         ":data:video", ":data:detection",
-        ":core:video").forEach { implementation(project(it)) }
+        ":core:video", ":core:ui").forEach { implementation(project(it)) }
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
