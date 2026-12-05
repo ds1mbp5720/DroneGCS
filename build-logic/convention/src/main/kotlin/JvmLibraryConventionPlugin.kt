@@ -18,6 +18,9 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
         extensions.configure(KotlinJvmProjectExtension::class.java) {
             compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
             explicitApi()                                     // 공개 범위 강제 (§4.5)
+            sourceSets.named("main") {
+                kotlin.srcDir("src/main/java")
+            }
         }
         dependencies.add("implementation", libs.findLibrary("kotlinx-coroutines-core").get())
         dependencies.add("testFixturesImplementation", libs.findLibrary("kotlinx-coroutines-core").get())   // Fake 의 StateFlow — testFixtures 는 main 의 implementation 을 못 본다
