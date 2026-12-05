@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.dronegcs.android.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 dependencies {

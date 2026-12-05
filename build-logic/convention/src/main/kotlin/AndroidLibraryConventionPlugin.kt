@@ -8,7 +8,6 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 class AndroidLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project): Unit = with(target) {
         pluginManager.apply("com.android.library")          // AGP 9 는 Kotlin 내장 — kotlin-android 를 적용하지 않는다
-        pluginManager.apply("org.jetbrains.kotlin.android")
         extensions.configure(LibraryExtension::class.java) {
             namespace = modulePackage
             compileSdk = 36
