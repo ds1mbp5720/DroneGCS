@@ -2,7 +2,7 @@
 agp = "9.5.0"                        # 최신 AGP 9.5 계열 (Gradle 9.x 환경과 맞춤)
 kotlin = "2.4.21"                    # litert 메타데이터 2.4.0 이상 호환 및 안정화된 2.4.x 릴리스
 ksp = "2.3.14"                 # KSP GitHub Releases에서 2.4.21에 대응하는 태그로 지정
-hilt = "2.59.2"
+hilt = "2.60.1"
 androidxHilt = "1.3.0"
 composeBom = "2026.08.00"
 activity = "1.10.1"
@@ -86,4 +86,3 @@ dronegcs-jvm-library = { id = "dronegcs.jvm.library" }
 dronegcs-android-library = { id = "dronegcs.android.library" }
 dronegcs-android-feature = { id = "dronegcs.android.feature" }
 dronegcs-android-application = { id = "dronegcs.android.application" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version = "2.2.0" }

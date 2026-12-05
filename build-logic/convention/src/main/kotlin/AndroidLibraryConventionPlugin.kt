@@ -10,7 +10,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
         pluginManager.apply("com.android.library")          // AGP 9 는 Kotlin 내장 — kotlin-android 를 적용하지 않는다
         extensions.configure(LibraryExtension::class.java) {
             namespace = modulePackage
-            compileSdk = 36
+            compileSdk = 37
             defaultConfig {
                 minSdk = 26
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"   // §4.7 에 없던 줄 — androidTest 용

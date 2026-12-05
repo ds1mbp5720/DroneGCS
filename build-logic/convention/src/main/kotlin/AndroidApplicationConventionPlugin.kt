@@ -13,11 +13,11 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
         pluginManager.apply("com.google.dagger.hilt.android")
         extensions.configure(ApplicationExtension::class.java) {
             namespace = BASE_PACKAGE
-            compileSdk = 36
+            compileSdk = 37
             defaultConfig {
                 applicationId = BASE_PACKAGE
                 minSdk = 26;
-                targetSdk = 36
+                targetSdk = 37
                 versionCode = 1;
                 versionName = "0.1.0"
             }
