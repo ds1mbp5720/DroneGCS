@@ -16,3 +16,5 @@ local.properties
 *.iml
 # 빌드 때 내려받는 모델 (core:ai downloadDetectionModel)
 core/ai/src/main/assets/*.tflite
+# Generated MAVLink Kotlin sources
+core/mavlink/src/generated/
