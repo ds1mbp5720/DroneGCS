@@ -8,4 +8,5 @@ plugins {
     alias(libs.plugins.hilt) apply false
     alias(libs.plugins.mavlink.generator) apply false
     alias(libs.plugins.module.graph.assert) apply false
+    alias(libs.plugins.kotlin.android) apply false
 }

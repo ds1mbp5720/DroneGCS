@@ -86,4 +86,4 @@ dronegcs-jvm-library = { id = "dronegcs.jvm.library" }
 dronegcs-android-library = { id = "dronegcs.android.library" }
 dronegcs-android-feature = { id = "dronegcs.android.feature" }
 dronegcs-android-application = { id = "dronegcs.android.application" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version = "2.2.0" }

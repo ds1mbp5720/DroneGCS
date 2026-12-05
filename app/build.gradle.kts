@@ -1,6 +1,15 @@
 plugins {
     alias(libs.plugins.dronegcs.android.application)
     alias(libs.plugins.module.graph.assert)
+    alias(libs.plugins.kotlin.android)
+}
+dependencies {
+    implementation(libs.androidx.core.ktx)
+}
+android {
+    kotlinOptions {
+        jvmTarget = "17"
+    }
 }
 
 moduleGraphAssert {
