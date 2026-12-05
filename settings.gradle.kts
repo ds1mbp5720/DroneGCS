@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Dronegcs"
 include(":app")
+include(":domain:model")
+include(":domain:port")
