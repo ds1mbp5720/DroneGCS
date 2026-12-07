@@ -4,7 +4,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import lee.project.dronegcs.domain.model.source.DetectionSourceId
 import lee.project.dronegcs.domain.model.source.VideoSourceId
 
-public class FakeSourceControl : SourceControl {
+public class FakeSourceControl(
+    override val videoOptions: List<VideoSourceId> = VideoSourceId.entries,
+    override val detectionOptions: List<DetectionSourceId> = DetectionSourceId.entries,
+) : SourceControl {
     override val current: MutableStateFlow<SourceSelection?> = MutableStateFlow(null)
     public val selected: MutableList<SourceSelection> = mutableListOf()
 

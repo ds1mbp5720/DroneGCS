@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    listOf(":feature:flight", ":feature:diagnostics",
+    listOf(":feature:flight", ":feature:connection",":feature:diagnostics",
         ":domain:model", ":domain:port", ":domain:port-ui",
         ":data:vehicle", ":data:video", ":data:detection",
         ":core:video", ":core:ui").forEach { implementation(project(it)) }

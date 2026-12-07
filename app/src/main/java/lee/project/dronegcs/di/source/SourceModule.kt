@@ -22,6 +22,7 @@ import lee.project.dronegcs.domain.port.DetectionInput
 import lee.project.dronegcs.domain.port.Logger
 import lee.project.dronegcs.domain.portui.DetectionFeed
 import lee.project.dronegcs.domain.portui.DiagnosticsFeed
+import lee.project.dronegcs.domain.portui.SourceControl
 import lee.project.dronegcs.source.SourceSelector
 import lee.project.dronegcs.source.TempDiagnosticsFeed
 import java.io.File
@@ -56,6 +57,7 @@ object SourceModule {
     fun liteRt(sources: DetectionSources, selector: Provider<SourceSelector>): DetectionInput =
         sources.createLiteRt { selector.get().frameSource }
 
+    @Provides fun sourceControl(selector: SourceSelector): SourceControl = selector
     @Provides fun frameSource(selector: SourceSelector): FrameSource = selector.frameSource
     @Provides fun detectionFeed(selector: SourceSelector): DetectionFeed = selector.detectionFeed
     @Provides fun diagnosticsFeed(feed: TempDiagnosticsFeed): DiagnosticsFeed = feed

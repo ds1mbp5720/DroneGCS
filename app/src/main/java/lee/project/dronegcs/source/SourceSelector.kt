@@ -51,6 +51,8 @@ class SourceSelector @Inject constructor(
     private val detectionInput = MutableStateFlow<DetectionInput?>(null)
     private val _current = MutableStateFlow<SourceSelection?>(null)
     override val current: StateFlow<SourceSelection?> = _current.asStateFlow()
+    override val videoOptions: List<VideoSourceId> = videoInputs.keys.sorted()
+    override val detectionOptions: List<DetectionSourceId> = detectionInputs.keys.sorted()
 
     val frameSource: FrameSource = object : FrameSource {
         override val frames: StateFlow<VideoFrame?> = videoInput

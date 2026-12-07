@@ -9,10 +9,10 @@ import lee.project.dronegcs.feature.flight.ui.FlightScreen
 
 /** 공개 API: 네비게이션 진입점 하나. */
 @Composable
-fun FlightRoute(onOpenDiagnostics: () -> Unit) {
+fun FlightRoute(onOpenConnection: () -> Unit, onOpenDiagnostics: () -> Unit) {
     val vm: FlightViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val frame by vm.frames.collectAsStateWithLifecycle()
     val detections by vm.detections.collectAsStateWithLifecycle()
-    FlightScreen(state, frame, detections, onOpenDiagnostics)
+    FlightScreen(state, frame, detections, onOpenConnection, onOpenDiagnostics)
 }
