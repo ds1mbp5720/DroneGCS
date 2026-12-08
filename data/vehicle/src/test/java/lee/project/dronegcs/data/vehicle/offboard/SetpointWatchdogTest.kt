@@ -46,8 +46,7 @@ class SetpointWatchdogTest {
     }
 
     @Test
-    fun 1s_넘으면_WatchdogExpired_한_번()
-    {
+    fun 시간_1s_넘으면_WatchdogExpired_한_번() {
         w.set(sp(), epoch = 4)
         assertNull(tickAt(1000).expired)
         assertEquals(WatchdogExpired(4), tickAt(1001).expired)
@@ -56,8 +55,7 @@ class SetpointWatchdogTest {
     }
 
     @Test
-    fun 1_5s_넘으면_송신_중지()
-    {
+    fun 시간_1_5s_넘으면_송신_중지() {
         w.set(sp(), epoch = 1)
         assertEquals(zero(), tickAt(1500).send)
         assertNull(tickAt(1501).send)
