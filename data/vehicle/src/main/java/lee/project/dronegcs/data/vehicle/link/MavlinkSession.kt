@@ -13,36 +13,48 @@ import com.divpundir.mavlink.definitions.minimal.MavType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import lee.project.dronegcs.core.mavlink.transport.UdpTransport
+import lee.project.dronegcs.data.vehicle.ack.AckMatcher
 import lee.project.dronegcs.data.vehicle.interval.MessageIntervalRequester
+import lee.project.dronegcs.data.vehicle.send.CommandEncoder
 import lee.project.dronegcs.data.vehicle.send.UdpWriter
+import lee.project.dronegcs.data.vehicle.stick.StickStream
 import lee.project.dronegcs.data.vehicle.telemetry.StateReducer
 import lee.project.dronegcs.data.vehicle.thread.DedicatedThreads
+import lee.project.dronegcs.data.vehicle.tick.SharedTicker
+import lee.project.dronegcs.domain.model.command.CommandAck
+import lee.project.dronegcs.domain.model.command.CommandResult
+import lee.project.dronegcs.domain.model.command.VehicleCommand
 import lee.project.dronegcs.domain.model.config.MavlinkEndpoint
+import lee.project.dronegcs.domain.model.control.StickInput
 import lee.project.dronegcs.domain.model.vehicle.LinkState
 import lee.project.dronegcs.domain.model.vehicle.LinkStats
 import lee.project.dronegcs.domain.model.vehicle.VehicleState
 import lee.project.dronegcs.domain.port.Clock
 import lee.project.dronegcs.domain.port.Logger
-import lee.project.dronegcs.domain.port.Ticker
 import lee.project.dronegcs.domain.port.VehicleGateway
 import java.io.IOException
 import java.nio.channels.ClosedChannelException
+import com.divpundir.mavlink.definitions.common.CommandAck as MavCommandAck
 
 /**
  * 14550 을 열고 PX4 가 먼저 보낸 패킷의 출발지로 회신한다 (§6).
  * 하트비트 3s 없음 → LOST, 다시 오면 CONNECTED 로 돌아가며 메시지 주기를 다시 요청한다(PX4 재시작 대비).
  * open() 은 첫 패킷이 올 때까지 막히므로 수신 스레드에서 부른다 — connect·disconnect 는 바로 돌아온다.
+ * 명령·스틱 송신은 순수 로직(CommandEncoder·AckMatcher·StickStream)을 여기서 묶는다.
  */
 internal class MavlinkSession(
     private val clock: Clock,
     private val logger: Logger,
     private val threads: DedicatedThreads,
-    private val ticker: Ticker,
+    private val ticker: SharedTicker,
     private val scope: CoroutineScope,
 ) : VehicleGateway {
     private val _state = MutableStateFlow(VehicleState.INITIAL)
@@ -50,13 +62,21 @@ internal class MavlinkSession(
     private val stats = LinkStatsCollector()
     override val linkStats: StateFlow<LinkStats> = stats.stats
     private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()        // 마지막 연결 실패 사유(포트 사용 중 등). 새 연결 때 지운다
+    val error: StateFlow<String?> =
+        _error.asStateFlow()        // 마지막 연결 실패 사유(포트 사용 중 등). 새 연결 때 지운다
+
+    private val stick = StickStream()
+    private val ackMatcher = AckMatcher()
+    private val _acks = MutableSharedFlow<CommandAck>(extraBufferCapacity = ACK_BUFFER)
+    override val acks: Flow<CommandAck> = _acks.asSharedFlow()
 
     private val lock = Any()               // 수신·ticker·호출 스레드가 같이 쓴다 (상태·active)
-    @Volatile private var active: Active? = null
+    @Volatile
+    private var active: Active? = null
 
     private class Active(val transport: UdpTransport, val writer: UdpWriter, val job: Job) {
-        @Volatile var target: Pair<Int, Int>? = null     // 상대 (system id, component id) — 첫 기체 하트비트로 정한다
+        @Volatile
+        var target: Pair<Int, Int>? = null     // 상대 (system id, component id) — 첫 기체 하트비트로 정한다
         var tickCount = 0L
     }
 
@@ -64,7 +84,11 @@ internal class MavlinkSession(
         val link = synchronized(lock) {
             if (active != null) return
             val transport = UdpTransport(endpoint.localPort)
-            Active(transport, UdpWriter(transport, clock, logger), SupervisorJob(scope.coroutineContext[Job])).also {
+            Active(
+                transport,
+                UdpWriter(transport, clock, logger),
+                SupervisorJob(scope.coroutineContext[Job])
+            ).also {
                 active = it
                 _error.value = null
                 stats.reset()
@@ -74,7 +98,7 @@ internal class MavlinkSession(
         val linkScope = CoroutineScope(scope.coroutineContext + link.job)
         linkScope.launch(threads.writer) { link.writer.run() }
         linkScope.launch(threads.reader) { readLoop(link, StateReducer()) }
-        linkScope.launch(threads.ticker) { ticker.ticks.collect { onTick(link, it) } }
+        linkScope.launch(threads.ticker) { ticker.sendTicks.collect { onTick(link, it) } }
     }
 
     override suspend fun disconnect() {
@@ -82,6 +106,7 @@ internal class MavlinkSession(
             val link = active ?: return
             active = null
             stats.reset()
+            ackMatcher.clear()
             _state.value = VehicleState.INITIAL
             link
         }
@@ -89,6 +114,39 @@ internal class MavlinkSession(
         link.writer.close()
         link.transport.close()                 // 첫 패킷 대기(open)·블로킹 수신이 예외로 빠져나온다
     }
+
+    // ── 명령·스틱 (§5) ───────────────────────────────
+
+    override fun send(command: VehicleCommand, epoch: Long, attempt: Int) {
+        val link = active
+        val target = link?.target
+        if (link == null || target == null) {
+            logger.w(TAG, "상대 기체 없음 — 송신 안 함: $command")      // actor 의 재전송·Timeout 이 처리한다
+            return
+        }
+        val msg = try {
+            CommandEncoder.encode(command, attempt, _state.value.home, target.first, target.second)
+        } catch (e: IllegalArgumentException) {
+            emitAck(CommandAck(epoch, command, CommandResult.Rejected(e.message ?: "보낼 수 없는 명령")))
+            return
+        }
+        ackMatcher.sent(epoch, command, attempt)         // 송신 전에 — ACK 가 항목보다 먼저 오지 않게
+        link.writer.send(msg)
+    }
+
+    override fun commandTimedOut(epoch: Long, command: VehicleCommand) {
+        ackMatcher.timedOut(epoch, command, clock.nowNs())
+    }
+
+    override fun setStick(input: StickInput?) {
+        stick.set(input)
+    }
+
+    private fun emitAck(ack: CommandAck) {
+        if (!_acks.tryEmit(ack)) logger.w(TAG, "ACK 버퍼 가득 — 버림: $ack")
+    }
+
+    // ── 수신 ─────────────────────────────────────────
 
     private fun readLoop(link: Active, reducer: StateReducer) {
         try {
@@ -121,6 +179,7 @@ internal class MavlinkSession(
             if (active !== link) return
             active = null
             stats.reset()
+            ackMatcher.clear()
             _state.value = VehicleState.INITIAL
             _error.value = e.message ?: e::class.simpleName
         }
@@ -136,6 +195,10 @@ internal class MavlinkSession(
         val comp = frame.componentId.toInt()
         synchronized(lock) {
             if (active !== link) return                         // 끊은 뒤 늦게 도착한 프레임
+            if (msg is MavCommandAck) {                         // 상태에는 쓰지 않는다
+                ackMatcher.onAck(msg, now)?.let(::emitAck)
+                return
+            }
             if (msg is Heartbeat) {
                 // 기체 하트비트만 — 다른 GCS·짐벌·컴패니언 하트비트가 상태와 LOST 판정을 덮지 않게
                 if (msg.autopilot.value == MAV_AUTOPILOT_INVALID) return
@@ -158,6 +221,8 @@ internal class MavlinkSession(
         }
     }
 
+    // ── 공용 ticker 의 송신 틱 (§12) ─────────────────
+
     private fun onTick(link: Active, nowNs: Long) {
         synchronized(lock) {
             if (active !== link) return
@@ -169,7 +234,14 @@ internal class MavlinkSession(
             }
         }
         stats.onTick(nowNs, link.writer.queueDepth, link.writer.lastLatencyMs)
-        if (link.tickCount++ % TICKS_PER_SECOND == 0L && link.target != null) {   // 상대를 안 뒤에만 (회신 주소가 그때 정해진다)
+        val target = link.target ?: return     // 상대를 안 뒤에만 송신 (회신 주소가 그때 정해진다)
+        link.writer.send(
+            StickStream.manualControl(
+                stick.valueAt(nowNs),
+                target.first
+            )
+        )   // 연결 중 상시 20Hz, LOST 포함 (§6)
+        if (link.tickCount++ % TICKS_PER_SECOND == 0L) {
             link.writer.send(GCS_HEARTBEAT)
             link.writer.send(stats.timesyncRequest(nowNs))
         }
@@ -178,6 +250,7 @@ internal class MavlinkSession(
     companion object {
         private const val TAG = "MavlinkSession"
         private const val TICKS_PER_SECOND = 20L
+        private const val ACK_BUFFER = 64
         private const val MAV_AUTOPILOT_INVALID = 8u
         const val HEARTBEAT_TIMEOUT_NS = 3_000_000_000L
 
