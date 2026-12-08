@@ -28,6 +28,20 @@ public data class VehicleState(
     /** PX4 failsafe 중 = HEARTBEAT CRITICAL ∨ 실제 ≠ 의도 (§9) — 경고(StatusHead)·ControlAuthority 의 단일 출처. */
     public val px4Failsafe: Boolean get() = failsafe || (intendedMode != null && intendedMode != mode)
 
+    /** 공중 확정 = TAKING_OFF·IN_AIR·LANDING (§9 전이 표 머리말) — 전이 엣지·완료 판정. */
+    public val airborne: Boolean
+        get() = landed == LandedState.TAKING_OFF || landed == LandedState.IN_AIR || landed == LandedState.LANDING
+
+    /** 지상 확정 = ON_GROUND. */
+    public val onGround: Boolean get() = landed == LandedState.ON_GROUND
+
+    /** 공중일 수 있음 = 지상 확정이 아님(UNKNOWN 포함) — STOP·화면 유지처럼 안전 쪽으로 볼 때. */
+    public val maybeAirborne: Boolean get() = !onGround
+
+    /** 목표 관측 = 실제 == 목표 ∧ 의도 == 목표 (§9). 의도가 없으면(CURRENT_MODE 미수신) 실제만 본다. */
+    public fun isIn(target: FlightMode): Boolean =
+        mode == target && (intendedMode ?: mode) == target
+
     public companion object {
         public val INITIAL: VehicleState = VehicleState(
             link = LinkState.DISCONNECTED,
