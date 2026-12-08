@@ -6,12 +6,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import lee.project.dronegcs.domain.model.command.CommandAck
 import lee.project.dronegcs.domain.model.command.VehicleCommand
+import lee.project.dronegcs.domain.model.command.WatchdogExpired
 import lee.project.dronegcs.domain.model.config.MavlinkEndpoint
 import lee.project.dronegcs.domain.model.control.StickInput
+import lee.project.dronegcs.domain.model.control.VelocityBody
 import lee.project.dronegcs.domain.model.vehicle.LinkStats
 import lee.project.dronegcs.domain.model.vehicle.VehicleState
 
-/** 보낸 명령·스틱을 기록하고, 상태와 ACK 는 테스트가 넣는다. */
+/** 보낸 명령·스틱·속도를 기록하고, 상태·ACK·워치독은 테스트가 넣는다. */
 public class FakeVehicleGateway(initial: VehicleState = VehicleState.INITIAL) : VehicleGateway {
     public data class Sent(val command: VehicleCommand, val epoch: Long, val attempt: Int)
 
@@ -23,14 +25,22 @@ public class FakeVehicleGateway(initial: VehicleState = VehicleState.INITIAL) : 
     public val timedOut: MutableList<Pair<Long, VehicleCommand>> = mutableListOf()
     public var stick: StickInput? = null
         private set
+    public var velocity: Pair<VelocityBody?, Long>? = null     // 마지막 setVelocity (sp, epoch)
+        private set
     public var endpoint: MavlinkEndpoint? = null      // null = 끊김
         private set
 
     private val _acks = MutableSharedFlow<CommandAck>(extraBufferCapacity = 64)
     override val acks: Flow<CommandAck> = _acks
+    private val _watchdog = MutableSharedFlow<WatchdogExpired>(extraBufferCapacity = 64)
+    override val watchdog: Flow<WatchdogExpired> = _watchdog
 
     public suspend fun ack(ack: CommandAck) {
         _acks.emit(ack)
+    }
+
+    public suspend fun expire(event: WatchdogExpired) {
+        _watchdog.emit(event)
     }
 
     override suspend fun connect(endpoint: MavlinkEndpoint) {
@@ -51,5 +61,9 @@ public class FakeVehicleGateway(initial: VehicleState = VehicleState.INITIAL) : 
 
     override fun setStick(input: StickInput?) {
         stick = input
+    }
+
+    override fun setVelocity(sp: VelocityBody?, epoch: Long) {
+        velocity = sp to epoch
     }
 }
